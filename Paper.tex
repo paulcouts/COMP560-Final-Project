@@ -1,0 +1,110 @@
+\documentclass{article}
+\PassOptionsToPackage{numbers,sort&compress}{natbib}
+\usepackage[preprint]{neurips_2023}
+\usepackage{amsmath,booktabs,microtype}
+\usepackage[hidelinks]{hyperref}
+\title{How Much Do Small Pattern Databases Help\\Optimal Rubik's Cube Search?}
+\author{Bryen Alvarez\\PID 730555926\\\texttt{bryen@unc.edu}
+\And Justin Owusu\\PID 730710582\\\texttt{jow@unc.edu}
+\And Paul Couts\\PID 730659778\\\texttt{alexcout1@unc.edu}
+\And Mena Tobia\\PID 730676781\\\texttt{matobia@unc.edu}}
+\begin{document}
+\maketitle
+\begin{abstract}
+We compare four admissible heuristics for finding shortest solutions to Rubik's Cube using iterative deepening A* (IDA*). With limits of 100,000 node expansions and one second per run, uninformed search solved 41 of 120 short scrambles. Counting incorrect pieces raised coverage to 65. Adding two orientation tables raised it to 86, and adding a corner permutation table raised it to 87. On the 65 states solved by both the counting and three-table heuristics, the median reduction factor was 4.3 for expansions and 1.9 for search time. Kociemba's two-phase solver solved all 120 states but used a median of seven extra turns on the 87 with known optimal lengths.
+\end{abstract}
+
+\section{Problem and related work}
+A solver can undo a scramble by reversing its moves. Finding the \emph{shortest} solution is harder. The solver must rule out every shorter path, even when many sequences lead to the same state. We ask how much precomputed information about the cube helps IDA* find shortest solutions within a fixed budget. We measure both the number of states solved and the work needed on the same states.
+
+A* combines the cost of a partial path with an estimate of the cost to reach the goal~\citep{hart1968}. IDA* uses this estimate in successive depth-first searches~\citep{korf1985}. Korf used IDA* with pattern databases to solve Rubik's Cube optimally~\citep{korf}. A pattern database stores exact distances for a simplified problem~\citep{culberson1998}. We study small tables that track one property of the cube at a time and compare them with a cheap piece-count bound.
+
+\section{Search methods}
+\paragraph{States and moves.}
+We track the positions and orientations of eight corners and twelve edges using Kociemba's piece ordering, facelet mapping, and move conventions~\citep{coordinates}. Each face admits a clockwise quarter turn, a counterclockwise quarter turn, and a half turn. All 18 moves cost one under the half-turn metric (HTM). We prune consecutive turns of the same face because they cancel or combine into a single turn.
+
+\paragraph{Optimal search.}
+IDA* prunes a path to state $s$ when $g+h(s)$ exceeds the current threshold, where $g$ is the path length. Thresholds start at the initial lower bound and increase without skipping any attainable solution cost. An admissible $h$ never exceeds the true remaining distance. At the optimal threshold, every prefix of a shortest solution therefore survives pruning. A completed search returns a shortest solution. A budget cutoff leaves the optimal length unresolved.
+\newpage
+\subsection{Four lower bounds on solution length}
+Let $c(s)$ and $e(s)$ count corners and edges, respectively, that are out of position, incorrectly oriented, or both. Count each piece once. A turn can correct at most four corners and four edges. This gives the counting heuristic H1 and the uninformed baseline H0:
+\[
+ h_0(s)=0,\qquad h_1(s)=\max\!\left(\left\lceil c(s)/4\right\rceil,\left\lceil e(s)/4\right\rceil\right).
+\]
+H1 can never exceed three moves, even if all 20 pieces are incorrect. To obtain stronger bounds, we track corner orientation (CO), edge orientation (EO), and corner permutation (CP) separately. For each property $X$, breadth-first search from its solved configuration gives the minimum number of turns $d_X(s)$ needed to restore that property.
+\begin{align*}
+ h_2(s)&=\max\{h_1(s),d_{\mathrm{CO}}(s),d_{\mathrm{EO}}(s)\},\\
+ h_3(s)&=\max\{h_2(s),d_{\mathrm{CP}}(s)\}.
+\end{align*}
+Every full solution also restores each property, so each table distance is a lower bound. One turn can improve several properties at once. Taking their maximum avoids double counting and guarantees $h_3\ge h_2\ge h_1\ge h_0$ at every state.
+
+The final corner twist and edge flip are determined by the other orientations. The two orientation tables thus contain $3^7+2^{11}=4{,}235$ entries. Corner permutation adds $8!=40{,}320$. The distance arrays occupy 44,555 bytes in total, and the move transition arrays occupy another 1,603,980 bytes. During search we recompute table indices from the full state.
+
+\subsection{Kociemba's two-phase algorithm}
+We run Kociemba's algorithm~\citep{twophase} separately using \texttt{cubejs} 1.3.2~\citep{cubejs}. Phase one orients the pieces and places the four middle-layer edges in the middle layer. Phase two solves the remaining permutation using only turns of the top and bottom faces and half turns of the other four faces. This restricted move set preserves the first-phase conditions. The first successful pair of paths need not minimize their combined length. Our four IDA* variants search for a shortest path to the solved cube directly and run independently of \texttt{cubejs}.
+
+\section{Evaluation protocol}
+\paragraph{Instances and limits.}
+After a 30-state pilot, we generated 20 distinct states at each of six scramble lengths using seed 2026560. We excluded consecutive turns of the same face and removed duplicate final states. Each scramble gives an upper bound on the optimal distance. We used identical move ordering and pruning for H0--H3, with caps of 100,000 expansions, one second, and depth 20. We count an expansion each time the search enumerates successors of a non-goal state within the threshold, including repeat visits. The two-phase solver had a one-second limit and a 22-move cap. It does not report expansions.
+
+\paragraph{Measurement.}
+We ran each method three times per state in a seeded, shuffled order on an Intel Core Ultra 9 285H with Node.js 24.13.0. We timed search after warm-up, excluding initialization and table loading. We counted a state as solved only when all three runs returned sequences that passed replay verification. We excluded incomplete runs from timing comparisons.
+
+\paragraph{Correctness checks.}
+We compared individual turns and 200 seeded 30-turn sequences against the independent \texttt{cubejs} engine. We tested table indexing and transitions, then checked admissibility against exact distances for all 3,502 states within three turns of the goal. We checked solution lengths on a systematic sample and ran a headless regression on 36 additional states.
+\newpage
+\section{Results}
+\begin{table}[h]
+\centering
+\caption{States solved in all three runs, grouped by scramble length. Each length contains 20 states. The last two columns give medians over each method's own solved subset.}
+\label{tab:results}
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+ & \multicolumn{6}{c}{Scramble length (turns)} & & \multicolumn{2}{c}{Medians}\\
+\cmidrule(lr){2-7}\cmidrule(l){9-10}
+Method & 2 & 4 & 6 & 8 & 10 & 12 & Total & Time (ms) & Turns\\
+\midrule
+H0 Uninformed &20&20&0&1&0&0&41&1.05&2\\
+H1 Piece count &20&20&20&3&2&0&65&0.18&4\\
+H2 Orientations &20&20&20&20&6&0&86&0.52&6\\
+H3 Orientations + CP &20&20&20&20&7&0&87&0.31&6\\
+\midrule
+Two-phase &20&20&20&20&20&20&120&0.93&13.5\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Coverage.}
+The largest gain from the orientation tables occurred at scramble length eight, where H2 solved all 20 states and H1 solved three (Table~\ref{tab:results}). The much larger corner permutation table increased total coverage by one state at length ten. At length twelve, no IDA* variant solved any state in all three runs. Most failed searches reached the expansion cap. H0's single success at length eight despite none at length six illustrates why walk length is an imperfect measure of difficulty.
+
+\paragraph{Search effort and time.}
+H1 has a lower median time than H3 in Table~\ref{tab:results}, but it also solves fewer long scrambles. To compare like with like, we divided H1's expansion count and search time by H3's on each of their 65 shared successes. The median ratios were 4.3 and 1.9, respectively. On the 41 states solved by all four variants, median times were nearly equal at 0.086\,ms for H1 and 0.081\,ms for H3. Recomputing indices and looking up distances may explain part of the gap between expansion savings and time savings. We did not time those operations separately.
+
+\paragraph{Solution length.}
+The two-phase solver returned verified solutions for all 120 states. On the 87 states with a shortest solution from IDA*, it matched the optimum 20 times. The median difference between its solution length and the optimum was seven turns. The remaining 33 states have no measured optimal length. Different search limits and implementations also preclude attributing the coverage gap solely to the two-phase strategy.
+
+\section{Limitations and conclusion}
+Small orientation tables accounted for 21 of the 22 additional states solved beyond the piece-count baseline. The benefit of adding corner permutation was modest for coverage on these short random walks. The corpus samples near-solved states unevenly, and timings reflect three warm runs on one machine. The tables omit edge permutation and interactions among properties, and the search revisits states without a transposition cache. A next experiment would update table indices incrementally on the same corpus and measure whether this reduces runtime at a fixed expansion count.
+
+\paragraph{Implementation and AI assistance.}
+We used OpenAI Codex with GPT Astra 6.1 to help implement the system and analyze the benchmark results. We also used ChatGPT to edit this report. The solvers use deterministic search. Our demo uses Three.js 0.180.0 and its \texttt{OrbitControls}~\citep{three} for rendering and camera control. We implemented the cube geometry, pixel styling, sticker mapping, and interface. The repository includes the generated corpus, raw measurements, dependency hashes, and reproduction commands.
+\clearpage
+\begin{thebibliography}{8}
+\bibitem[Hart et~al.(1968)]{hart1968}
+Peter E. Hart, Nils J. Nilsson, and Bertram Raphael. A formal basis for the heuristic determination of minimum cost paths. \emph{IEEE Transactions on Systems Science and Cybernetics}, 4(2):100--107, 1968. \url{https://doi.org/10.1109/TSSC.1968.300136}.
+\bibitem[Korf(1985)]{korf1985}
+Richard E. Korf. Depth-first iterative-deepening: An optimal admissible tree search. \emph{Artificial Intelligence}, 27(1):97--109, 1985. \url{https://doi.org/10.1016/0004-3702(85)90084-0}.
+\bibitem[Culberson and Schaeffer(1998)]{culberson1998}
+Joseph C. Culberson and Jonathan Schaeffer. Pattern databases. \emph{Computational Intelligence}, 14(3):318--334, 1998. \url{https://doi.org/10.1111/0824-7935.00065}.
+\bibitem[Korf(1997)]{korf}
+Richard E. Korf. Finding optimal solutions to Rubik's Cube using pattern databases. In \emph{Proceedings of AAAI}, pages 700--705, 1997. \url{https://cdn.aaai.org/AAAI/1997/AAAI97-109.pdf}.
+\bibitem[Kociemba(a)]{coordinates}
+Herbert Kociemba. The coordinate level. \url{https://kociemba.org/math/coordlevel.htm}. Accessed November 2026.
+\bibitem[Kociemba(b)]{twophase}
+Herbert Kociemba. Two-phase algorithm details. \url{https://kociemba.org/math/imptwophase.htm}. Accessed November 2026.
+\bibitem{cubejs}
+Petri Lehtinen, Ludovic Fernandez, and contributors. \texttt{cube.js}: JavaScript library for modeling and solving the 3x3x3 Rubik's Cube. Version 1.3.2, MIT license. \url{https://github.com/ldez/cubejs}.
+\bibitem{three}
+Three.js authors. \emph{Three.js}, version 0.180.0, MIT license. \url{https://github.com/mrdoob/three.js}.
+\end{thebibliography}
+\end{document}
