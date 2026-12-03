@@ -14,7 +14,7 @@
     "corpus:generate": "tsx scripts/generate-corpus.ts",
     "benchmark": "tsx scripts/benchmark.ts",
     "figures": "tsx scripts/summarize.ts",
-    "results:verify": "tsx scripts/verify-results.ts",
+    "results:verify": "tsx scripts/verify-results.ts && tsx scripts/summarize.ts --check",
     "check": "npm test && npm run build"
   },
   "dependencies": { "cubejs": "1.3.2", "three": "0.180.0" },

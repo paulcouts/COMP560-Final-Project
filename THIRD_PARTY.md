@@ -12,6 +12,8 @@
 
 ## Data, assets, and tooling
 
+The paper uses the unmodified [official NeurIPS 2023 style](https://media.neurips.cc/Conferences/NeurIPS2023/Styles/neurips_2023.sty), included at [paper/neurips_2023.sty](paper/neurips_2023.sty). Its author and provenance notices are retained.
+
 The cube corpus is generated locally by deterministic seeded random walks. No external dataset, pretrained weights, remote inference service, downloaded fonts, or third-party artwork is used. Plots are generated from recorded measurements with Matplotlib. The pixel cube is rendered geometry, not a borrowed sprite.
 
 Vite, TypeScript, tsx, Vitest, Playwright, npm dependencies, and Matplotlib are development/build tools. Exact JavaScript dependencies are pinned in [package-lock.json](package-lock.json); Python dependencies are in [requirements.txt](requirements.txt). Their distributions retain their own licenses.
