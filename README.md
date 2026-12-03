@@ -1,4 +1,4 @@
-# Pixel Cube Lab — COMP 560 Final Project
+# COMP 560 Final Project
 
 [![Project checks](https://github.com/paulcouts/COMP560-Final-Project/actions/workflows/check.yml/badge.svg)](https://github.com/paulcouts/COMP560-Final-Project/actions/workflows/check.yml)
 
